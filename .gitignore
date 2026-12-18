@@ -1,0 +1,5 @@
+out/
+data/store/
+data/backups/
+config/app.properties
+out-test/
