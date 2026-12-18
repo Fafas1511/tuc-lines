@@ -91,7 +91,8 @@ controller να δένεται με αυτούς:
 
 **(β)**
 - `service/TicketFactory`: `createPassengerTicket`, `createVehicleTicket`, `createPlaceholder`. Product: `Ticket` → `PassengerTicket`/`VehicleTicket`.
-- `integration/PaymentAdapterFactory`: `forPayment(details)`, `getAdapter(provider)`, `register(provider, creator)`. Product: `IPaymentGateway` → `PelagosPayAdapter`/`ErmisGateAdapter`. Οι αυτόματοι έλεγχοι κάνουν `register` ένα `FakePaymentGateway`, χωρίς αλλαγή στον κώδικα.
+- `integration/PaymentAdapterFactory`: `forPayment(details)`, `getAdapter(provider)`, `register(provider, creator)`. Product: `IPaymentGateway` → `PelagosPayAdapter`/`ErmisGateAdapter`/`WalletPaymentGateway`.
+  Το πορτοφόλι πελάτη (FR-CANC-07) προστέθηκε ακριβώς έτσι: μία νέα κλάση (`WalletPaymentGateway`) και ένα `register("WALLET", …)` στο `AppServices`, χωρίς καμία αλλαγή στον `PaymentController`. Οι αυτόματοι έλεγχοι κάνουν `register` ένα `FakePaymentGateway`, χωρίς αλλαγή στον κώδικα.
 
 **(γ)** Ο `BookingController` και ο `AgencyRequestProcessor` θα αριθμοδοτούσαν και θα αρχικοποιούσαν εισιτήρια ο
 καθένας με δικό του τρόπο. Ένας νέος πάροχος (π.χ. PayPal) θα άλλαζε `if/else` στον `PaymentController` και στις

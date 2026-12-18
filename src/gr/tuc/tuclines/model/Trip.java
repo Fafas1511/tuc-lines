@@ -74,12 +74,23 @@ public class Trip implements Cloneable {
     public int available(AccommodationType t) {
         return switch (t) {
             case DECK -> deckCapacity - deckUsed;
+            // κρεβάτια: ελεύθερα κρεβάτια σε κοινές καμπίνες + 4 για κάθε εντελώς ελεύθερη 4κλινη
+            case CABIN_4BED_BED -> 4 * available(AccommodationType.CABIN_4BED)
+                    + (int) units.stream().filter(u -> u.type() == AccommodationType.CABIN_4BED && isSharedCabin(u.number()))
+                    .mapToLong(u -> 4 - bedsTaken(u.number())).sum();
             default -> (int) units.stream().filter(u -> u.type() == t && !occupiedUnits.containsKey(u.number())).count();
         };
     }
     public int capacity(AccommodationType t) {
+        if (t == AccommodationType.CABIN_4BED_BED) return 4 * capacity(AccommodationType.CABIN_4BED);
         return t == AccommodationType.DECK ? deckCapacity : (int) units.stream().filter(u -> u.type() == t).count();
     }
+
+    // --- Κοινές καμπίνες ανά κρεβάτι: occupied["4012"] = "SHARED:F", occupied["4012/2"] = κωδικός κράτησης ---
+    public static final String SHARED = "SHARED:";
+    public boolean isSharedCabin(String cabin) { String v = occupiedUnits.get(cabin); return v != null && v.startsWith(SHARED); }
+    public String sharedGender(String cabin) { return isSharedCabin(cabin) ? occupiedUnits.get(cabin).substring(SHARED.length()) : null; }
+    public long bedsTaken(String cabin) { return occupiedUnits.keySet().stream().filter(k -> k.startsWith(cabin + "/")).count(); }
     public int available(VehicleCategory c) { return vehicleCapacity.getOrDefault(c, 0) - vehicleUsed.getOrDefault(c, 0); }
     public int capacity(VehicleCategory c) { return vehicleCapacity.getOrDefault(c, 0); }
     public int used(VehicleCategory c) { return vehicleUsed.getOrDefault(c, 0); }

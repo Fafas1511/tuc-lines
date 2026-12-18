@@ -39,8 +39,9 @@ public class PaymentAdapterFactory {
      */
     public IPaymentGateway forPayment(PaymentDetails d) {
         if (d.savedToken() != null) return getAdapter(PelagosPayAdapter.NAME);
+        if ("WALLET".equals(d.method())) return getAdapter("WALLET");
         if ("IRIS".equals(d.method())) {
-            for (String p : creators.keySet()) if (getAdapter(p).supports("IRIS")) return getAdapter(p);
+            for (String p : creators.keySet()) if (!"WALLET".equals(p) && getAdapter(p).supports("IRIS")) return getAdapter(p);
             throw new IllegalArgumentException("Κανένας πάροχος δεν υποστηρίζει IRIS");
         }
         IPaymentGateway g = getAdapter(CompanyConfig.getInstance().getCardPaymentProvider());

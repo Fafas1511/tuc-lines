@@ -29,6 +29,7 @@ public class ProfilePanel extends JPanel implements MainFrame.Refreshable {
         tabs.addTab("Οχήματα", vehicles(c));
         tabs.addTab("Κάρτες / IRIS", payments(c));
         tabs.addTab("Τιμολόγηση", billing(c));
+        tabs.addTab("Πορτοφόλι", wallet(c));
         if (sel < tabs.getTabCount()) tabs.setSelectedIndex(sel);
     }
 
@@ -123,6 +124,22 @@ public class ProfilePanel extends JPanel implements MainFrame.Refreshable {
             s.profile.saveBilling(id, new BillingProfile(company.getText(), vat.getText(), office.getText(), addr.getText()));
             Ui.info(this, "Τα στοιχεία τιμολόγησης αποθηκεύτηκαν.");
         }))));
+    }
+
+    /** FR-CANC-07: υπόλοιπο και κινήσεις του πορτοφολιού. */
+    private JPanel wallet(Customer c) {
+        JPanel p = new JPanel(new BorderLayout(0, 8));
+        JPanel head = new JPanel(new GridLayout(0, 1));
+        head.add(Ui.label("Υπόλοιπο: " + Ui.money(c.getWalletBalance()), 22f, Font.BOLD, Ui.ACCENT));
+        head.add(Ui.label("Πιστώνεται όταν επιλέγετε επιστροφή ακύρωσης στο πορτοφόλι· χρησιμοποιείται στην πληρωμή κράτησης.", 14f, Font.PLAIN, Ui.MUTED));
+        p.add(head, BorderLayout.NORTH);
+        Ui.Model m = new Ui.Model("Ημ/νία", "Κίνηση", "Ποσό", "Κράτηση", "Αιτιολογία");
+        for (var t : s.payments.walletHistory(id))
+            m.add(t, Ui.dt(t.timestamp()), t.type() == TransactionType.WALLET_CREDIT ? "Πίστωση" : "Χρέωση",
+                    (t.type() == TransactionType.WALLET_CREDIT ? "+" : "−") + Ui.money(t.amount()), nz(t.bookingCode()), nz(t.reason()));
+        m.done();
+        p.add(new JScrollPane(Ui.table(m)), BorderLayout.CENTER);
+        return p;
     }
 
     private JPanel crud(JTable t, Runnable edit, Runnable add, Runnable remove) {

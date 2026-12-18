@@ -37,6 +37,8 @@ public class AppServices {
         this.pricing = new PricingService(ctx.db);
         this.auth = new AuthController(ctx);
         this.bookings = new BookingController(ctx, pricing, inventory);
+        // [Factory Method] νέα «μέθοδος πληρωμής» με μία εγγραφή: το πορτοφόλι πελάτη (FR-CANC-07)
+        ctx.payments.register(WalletPaymentGateway.NAME, () -> new WalletPaymentGateway(ctx));
         this.payments = new PaymentController(ctx);
         this.cancellations = new CancellationController(ctx, inventory, payments);
         this.checkIn = new CheckInController(ctx);

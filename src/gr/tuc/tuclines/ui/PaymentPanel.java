@@ -57,6 +57,9 @@ public class PaymentPanel extends JPanel {
         JComboBox<Object> method = new JComboBox<>();
         method.addItem("Νέα κάρτα");
         method.addItem("IRIS (κινητό)");
+        java.math.BigDecimal wallet = c.getWalletBalance();
+        String walletItem = "Πορτοφόλι TUC Lines (υπόλοιπο " + Ui.money(wallet) + ")";
+        if (wallet.compareTo(booking.getTotalAmount()) >= 0) method.addItem(walletItem);
         c.getSavedPaymentMethods().forEach(method::addItem);
         JTextField pan = new JTextField(19), exp = new JTextField(7), holder = new JTextField(c.getFullName(), 18), mobile = new JTextField(c.getMobilePhone(), 14);
         JPasswordField cvv = new JPasswordField(4);
@@ -74,6 +77,10 @@ public class PaymentPanel extends JPanel {
             if (m instanceof SavedPaymentMethod sp) {
                 if ("IRIS".equals(sp.method())) { mobile.setText(sp.irisMobile()); cl.show(methodCards, "iris"); }
                 else { savedPanel.removeAll(); savedPanel.add(new JLabel(sp.toString())); cl.show(methodCards, "saved"); }
+            } else if (walletItem.equals(m)) {
+                savedPanel.removeAll();
+                savedPanel.add(Ui.label("Θα χρεωθούν " + Ui.money(booking.getTotalAmount()) + " από το πορτοφόλι σας.", 15f, Font.PLAIN, Color.DARK_GRAY));
+                cl.show(methodCards, "saved");
             } else cl.show(methodCards, method.getSelectedIndex() == 1 ? "iris" : "card");
         });
 
@@ -83,6 +90,7 @@ public class PaymentPanel extends JPanel {
             Object m = method.getSelectedItem();
             PaymentDetails d;
             if (m instanceof SavedPaymentMethod sp && "CARD".equals(sp.method())) d = PaymentDetails.savedCard(sp.paymentGatewayToken(), sp.holderName());
+            else if (walletItem.equals(m)) d = PaymentDetails.wallet();
             else if (method.getSelectedIndex() == 1 || m instanceof SavedPaymentMethod) d = PaymentDetails.iris(mobile.getText().trim());
             else d = PaymentDetails.card(pan.getText(), exp.getText(), new String(cvv.getPassword()), holder.getText());
             var req = new PaymentController.PaymentRequest(d, invoice.isSelected(), bName.getText(), bAddr.getText(), company.getText(), vat.getText(),

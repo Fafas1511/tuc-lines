@@ -76,8 +76,38 @@ public class InventoryService {
                 group.get(i).setWholeCabin(i == 0);
             }
         }
+        // Κρεβάτια σε κοινές 4κλινες καμπίνες ίδιου φύλου (FR-ADM-07)
+        for (PassengerTicket p : b.activePassengers())
+            if (!p.isInfantWithoutSeat() && p.getAccommodation() == AccommodationType.CABIN_4BED_BED) assignBed(trip, p, code);
         // Βρέφη χωρίς θέση κάθονται με τον συνοδό – δεν δεσμεύουν απόθεμα
         for (VehicleTicket v : b.activeVehicles()) trip.takeVehicle(v.getCategory());
+    }
+
+    /**
+     * Κρεβάτι για τον επιβάτη: πρώτα σε ήδη κοινή καμπίνα ίδιου φύλου με ελεύθερο κρεβάτι, αλλιώς ανοίγει νέα 4κλινη ως
+     * κοινή (το εισιτήριο που την άνοιξε σημειώνεται, ώστε να δηλωθεί στο Agency Service ως μία καμπίνα CABIN_4).
+     */
+    private void assignBed(Trip trip, PassengerTicket p, String code) {
+        String g = p.getGender();
+        SeatUnit cabin = trip.getUnits().stream()
+                .filter(u -> u.type() == AccommodationType.CABIN_4BED && g.equals(trip.sharedGender(u.number())) && trip.bedsTaken(u.number()) < 4)
+                .sorted(Comparator.comparing((SeatUnit u) -> -trip.bedsTaken(u.number())).thenComparing(SeatUnit::number)).findFirst().orElse(null);
+        if (cabin == null) {
+            List<SeatUnit> free = new ArrayList<>(trip.freeUnits(AccommodationType.CABIN_4BED));
+            if (free.isEmpty()) throw new BusinessException("Δεν υπάρχει διαθέσιμο κρεβάτι σε 4κλινη για " + ("F".equals(g) ? "γυναίκες" : "άνδρες"));
+            free.sort(Comparator.comparing((SeatUnit u) -> p.isRequiresWheelchair() != u.nearElevator()).thenComparing(SeatUnit::number));
+            cabin = free.get(0);
+            trip.occupyUnit(cabin.number(), Trip.SHARED + g);
+            p.setWholeCabin(true);
+        }
+        for (int bed = 1; bed <= 4; bed++) {
+            String key = cabin.number() + "/" + bed;
+            if (!trip.getOccupiedUnits().containsKey(key)) {
+                trip.occupyUnit(key, code);
+                p.setSeatOrCabinNumber(key);
+                return;
+            }
+        }
     }
 
     private Map<String, List<PassengerTicket>> groupCabins(Booking b) {
@@ -139,6 +169,13 @@ public class InventoryService {
         switch (p.getAccommodation()) {
             case DECK -> trip.releaseDeck(1);
             case NUMBERED_SEAT -> { if (p.getSeatOrCabinNumber() != null) trip.releaseUnit(p.getSeatOrCabinNumber()); }
+            case CABIN_4BED_BED -> {
+                String bed = p.getSeatOrCabinNumber();
+                if (bed == null) return;
+                trip.releaseUnit(bed);
+                String cabin = bed.substring(0, bed.indexOf('/'));
+                if (trip.bedsTaken(cabin) == 0) trip.releaseUnit(cabin);   // άδειασε: ξανά διαθέσιμη ως ολόκληρη καμπίνα
+            }
             default -> { if (p.isWholeCabin() && p.getSeatOrCabinNumber() != null) trip.releaseUnit(p.getSeatOrCabinNumber()); }
         }
     }

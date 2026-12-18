@@ -47,6 +47,8 @@ public class SelfTest {
         expiryAndAbuseBlock();
         lifecycleAndCheckIn();
         ledgerIsAppendOnly();
+        walletFlow();
+        bedsInFourBedCabins();
         noOverbookingUnderConcurrency();
         simulationWithServicesDown();
 
@@ -372,6 +374,67 @@ public class SelfTest {
         check("0 διπλές θέσεις (" + ok + " κρατήσεις, " + rejected + " απορρίψεις)", dup == 0);
         check("δεν ξεπεράστηκε η χωρητικότητα", ok.get() * 2 <= seats && after.available(AccommodationType.NUMBERED_SEAT) >= 0);
         check("κατειλημμένες = πωλημένες", after.getOccupiedUnits().size() == all.size());
+    }
+
+    static void walletFlow() {
+        section("Πορτοφόλι πελάτη (FR-CANC-07) – νέος «πάροχος» μέσω Factory Method");
+        BigDecimal start = s.payments.walletBalance("P00001");
+        Booking b = book("P00001", "T103-20261230", bb -> bb.addPassenger(adult("Πορτοφόλι Α", AccommodationType.DECK)).addPassenger(adult("Πορτοφόλι Β", AccommodationType.DECK)));
+        pay("P00001", b.getBookingCode(), card("4000000000000002"));
+        s.cancellations.confirm("P00001", b.getBookingCode(), null, true);
+        BigDecimal afterCancel = s.payments.walletBalance("P00001");
+        check("ακύρωση με επιστροφή στο πορτοφόλι: +57,60 (90% × 2 × 32)", afterCancel.subtract(start).compareTo(new BigDecimal("57.60")) == 0);
+        check("καμία επιστροφή στην κάρτα", !PELAGOS.refunds.containsKey(b.getBookingCode() + "-RF-1"));
+        check("καθολικό: REFUND (WALLET) + WALLET_CREDIT (μία φορά)", s.ctx.db.ledger.findWhere(t -> b.getBookingCode().equals(t.bookingCode())
+                && (t.type() == TransactionType.WALLET_CREDIT || t.type() == TransactionType.REFUND && "WALLET".equals(t.paymentMethod()))).size() == 2);
+        Booking w = book("P00001", "T103-20261230", bb -> bb.addPassenger(adult("Π1", AccommodationType.DECK)).addPassenger(adult("Π2", AccommodationType.DECK))
+                .addPassenger(adult("Π3", AccommodationType.DECK)));
+        var walletReq = new PaymentController.PaymentRequest(PaymentDetails.wallet(), false, "T", "Ο", null, null, null, false);
+        expectFail("πληρωμή από πορτοφόλι με ανεπαρκές υπόλοιπο (" + w.getTotalAmount() + " > " + afterCancel + ")", () -> s.payments.pay("P00001", w.getBookingCode(), walletReq));
+        s.bookings.abandon("P00001", w.getBookingCode());
+        Booking small = book("P00001", "T103-20261230", bb -> bb.addPassenger(adult("Μικρή", AccommodationType.DECK)));
+        Booking paid = s.payments.pay("P00001", small.getBookingCode(), walletReq).booking();
+        check("πληρωμή από πορτοφόλι → CONFIRMED (33,50)", paid.getStatus() == BookingStatus.CONFIRMED && "WALLET".equals(paid.getPaymentProvider())
+                && s.payments.walletBalance("P00001").compareTo(afterCancel.subtract(new BigDecimal("33.50"))) == 0);
+        BigDecimal beforeRefund = s.payments.walletBalance("P00001");
+        s.cancellations.confirm("P00001", small.getBookingCode(), null);
+        check("ακύρωση κράτησης πληρωμένης με πορτοφόλι → πίσω στο πορτοφόλι (28,80)",
+                s.payments.walletBalance("P00001").subtract(beforeRefund).compareTo(new BigDecimal("28.80")) == 0 && !s.cancellations.refundPending(small.getBookingCode()));
+        check("ιστορικό πορτοφολιού: 3 κινήσεις", s.payments.walletHistory("P00001").size() == 3);
+    }
+
+    static PassengerData bedPassenger(String name, String gender) {
+        return new PassengerData(name, LocalDate.of(1990, 1, 1), "ID" + Math.abs(name.hashCode() % 1000), gender, "GR", AccommodationType.CABIN_4BED_BED, DiscountType.NONE, null, false, false);
+    }
+    static void bedsInFourBedCabins() {
+        section("Κρεβάτι σε 4κλινη ίδιου φύλου, Ιούλιο–Αύγουστο (FR-ADM-07)");
+        s.admin.generateTrips(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 6), "T101");
+        String jul = "T101-20270705", jun = "T101-20270630";
+        expectFail("απενεργοποιημένη από τον διαχειριστή", () -> book("P00001", jul, bb -> bb.addPassenger(bedPassenger("Άννα", "F"))));
+        s.admin.updateConfig(() -> s.ctx.cfg().setBedSaleEnabled(true));
+        Trip t0 = s.ctx.db.trips.find(jul).orElseThrow();
+        int cabins0 = t0.available(AccommodationType.CABIN_4BED), beds0 = t0.available(AccommodationType.CABIN_4BED_BED);
+        Booking b = book("P00001", jul, bb -> bb.addPassenger(bedPassenger("Άννα", "F")).addPassenger(bedPassenger("Μαρία", "F")).addPassenger(bedPassenger("Νίκος", "M")));
+        String a = b.getPassengerTickets().get(0).getSeatOrCabinNumber(), m = b.getPassengerTickets().get(1).getSeatOrCabinNumber(), n = b.getPassengerTickets().get(2).getSeatOrCabinNumber();
+        check("Άννα & Μαρία στην ίδια καμπίνα (" + a + ", " + m + "), Νίκος σε άλλη (" + n + ")",
+                a.split("/")[0].equals(m.split("/")[0]) && !n.split("/")[0].equals(a.split("/")[0]));
+        check("τιμή κρεβατιού = ¼ × 260 = 65,00 (+1,50) → σύνολο 199,50", b.getTotalAmount().compareTo(new BigDecimal("199.50")) == 0);
+        Trip t1 = s.ctx.db.trips.find(jul).orElseThrow();
+        check("2 ολόκληρες καμπίνες λιγότερες, 3 κρεβάτια λιγότερα", t1.available(AccommodationType.CABIN_4BED) == cabins0 - 2
+                && t1.available(AccommodationType.CABIN_4BED_BED) == beds0 - 3);
+        pay("P00001", b.getBookingCode(), card("4000000000000002"));
+        Booking c = book("P00001", jul, bb -> bb.addPassenger(bedPassenger("Ελένη", "F")));
+        check("νέα γυναίκα → στην ήδη κοινή γυναικεία καμπίνα", c.getPassengerTickets().get(0).getSeatOrCabinNumber().startsWith(a.split("/")[0] + "/"));
+        s.bookings.abandon("P00001", c.getBookingCode());
+        s.cancellations.confirm("P00001", b.getBookingCode(), Set.of(b.getPassengerTickets().get(2).getTicketNumber()));
+        Trip t2 = s.ctx.db.trips.find(jul).orElseThrow();
+        check("ακύρωση του μόνου άνδρα → η καμπίνα του ξαναγίνεται ολόκληρη διαθέσιμη", t2.available(AccommodationType.CABIN_4BED) == cabins0 - 1
+                && !t2.getOccupiedUnits().containsKey(n.split("/")[0]));
+        expectFail("Ιούνιος: δεν διατίθεται ανά κρεβάτι", () -> book("P00001", jun, bb -> bb.addPassenger(bedPassenger("Ιούνιος", "F"))));
+        expectFail("χωρίς φύλο", () -> book("P00001", jul, bb -> bb.addPassenger(bedPassenger("Χωρίς", null))));
+        check("δήλωση πώλησης: οι 2 κοινές καμπίνες ως CABIN_4", s.ctx.db.salesEvents.findWhere(e -> e.getSailingId().equals(jul) && "SOLD".equals(e.getType())
+                && e.getItems().getOrDefault("CABIN_4", 0) == 2 && !e.getItems().containsKey("BED_4")).size() == 1);
+        s.admin.updateConfig(() -> s.ctx.cfg().setBedSaleEnabled(false));
     }
 
     static void simulationWithServicesDown() throws Exception {

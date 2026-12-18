@@ -25,6 +25,8 @@ public class CancelDialog extends JDialog {
             error = Ui.label(" ", 14f, Font.BOLD, Ui.BAD);
     private final JButton confirm = Ui.primary("Επιβεβαίωση Ακύρωσης", this::confirm);
     private final JPanel lines = new JPanel(new GridLayout(0, 1));
+    private final JRadioButton toOriginal = new JRadioButton("Στο αρχικό μέσο πληρωμής", true),
+            toWallet = new JRadioButton("Στο πορτοφόλι TUC Lines (άμεσα, για επόμενη κράτηση)");
     private boolean updating;
 
     /** Ένα επιλέξιμο στοιχείο: επιβάτης, ολόκληρη καμπίνα ή όχημα. */
@@ -71,6 +73,18 @@ public class CancelDialog extends JDialog {
         result.add(left, BorderLayout.WEST);
         lines.setOpaque(false);
         result.add(lines, BorderLayout.CENTER);
+        ButtonGroup dest = new ButtonGroup();
+        dest.add(toOriginal); dest.add(toWallet);
+        toOriginal.setOpaque(false); toWallet.setOpaque(false);
+        boolean paidByWallet = "WALLET".equals(b.getPaymentProvider());
+        if (paidByWallet) toOriginal.setText("Στο πορτοφόλι TUC Lines (εκεί έγινε η πληρωμή)");
+        toWallet.setVisible(!paidByWallet);
+        JPanel destPanel = new JPanel(new GridLayout(0, 1));
+        destPanel.setOpaque(false);
+        destPanel.add(Ui.label("Πού να γίνει η επιστροφή;", 13f, Font.PLAIN, Ui.MUTED));
+        destPanel.add(toOriginal);
+        destPanel.add(toWallet);
+        result.add(destPanel, BorderLayout.SOUTH);
         JPanel btns = new JPanel(new GridLayout(0, 1, 0, 6));
         btns.setOpaque(false);
         btns.add(confirm);
@@ -81,7 +95,7 @@ public class CancelDialog extends JDialog {
         whole.addActionListener(e -> update());
         part.addActionListener(e -> update());
         setContentPane(root);
-        setSize(900, 560);
+        setSize(920, 640);
         setLocationRelativeTo(owner);
         update();
     }
@@ -178,7 +192,8 @@ public class CancelDialog extends JDialog {
         }
         Set<String> sel = chosen;
         confirm.setEnabled(false);
-        Ui.background(this, () -> s.cancellations.confirm(customerId, booking.getBookingCode(), sel), this::done, () -> { });
+        boolean wallet = toWallet.isSelected();
+        Ui.background(this, () -> s.cancellations.confirm(customerId, booking.getBookingCode(), sel, wallet), this::done, () -> { });
     }
 
     private void done(CancellationController.RefundPreview p) {
@@ -189,6 +204,8 @@ public class CancelDialog extends JDialog {
         JPanel c = Ui.card(new GridLayout(0, 1, 0, 8));
         c.add(Ui.label("✔ Η ακύρωση ολοκληρώθηκε", 22f, Font.BOLD, Ui.OK));
         c.add(Ui.label(p.total().signum() == 0 ? "Δεν προκύπτει επιστροφή χρημάτων (" + p.explanation() + ")."
+                : toWallet.isSelected() || "WALLET".equals(booking.getPaymentProvider())
+                ? "Πιστώθηκαν " + Ui.money(p.total()) + " στο πορτοφόλι σας (νέο υπόλοιπο " + Ui.money(s.payments.walletBalance(customerId)) + ")."
                 : pending ? "Η επιστροφή " + Ui.money(p.total()) + " θα εκτελεστεί αυτόματα μόλις απαντήσει ο πάροχος πληρωμών."
                 : "Επιστρέφονται " + Ui.money(p.total()) + " στο αρχικό μέσο πληρωμής.", 16f, Font.PLAIN, Color.DARK_GRAY));
         c.add(Ui.label("Οι θέσεις αποδεσμεύτηκαν και θα λάβετε επιβεβαίωση στο κανάλι ενημέρωσής σας.", 14f, Font.PLAIN, Ui.MUTED));

@@ -17,6 +17,8 @@ public class Customer {
     private final List<SavedVehicle> savedVehicles = new ArrayList<>();
     private final List<SavedPaymentMethod> savedPaymentMethods = new ArrayList<>();
     private BillingProfile billingProfile;
+    /** Υπόλοιπο ηλεκτρονικού πορτοφολιού (FR-CANC-07)· κάθε μεταβολή έχει κίνηση WALLET_CREDIT/WALLET_DEBIT στο καθολικό. */
+    private java.math.BigDecimal walletBalance = java.math.BigDecimal.ZERO.setScale(2);
 
     public Customer(String customerId, String fullName, String email) { this.customerId = customerId; this.fullName = fullName; this.email = email; }
 
@@ -44,6 +46,8 @@ public class Customer {
     public List<SavedPaymentMethod> getSavedPaymentMethods() { return savedPaymentMethods; }
     public BillingProfile getBillingProfile() { return billingProfile; }
     public void setBillingProfile(BillingProfile b) { billingProfile = b; }
+    public java.math.BigDecimal getWalletBalance() { return walletBalance; }
+    public void setWalletBalance(java.math.BigDecimal b) { walletBalance = b; }
     public boolean isBlockedOn(LocalDate d) { return blockedUntilDate != null && !d.isAfter(blockedUntilDate); }
     @Override public String toString() { return fullName + " <" + email + ">"; }
 }

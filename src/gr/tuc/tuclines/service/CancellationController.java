@@ -21,6 +21,8 @@ public class CancellationController {
     private final InventoryService inventory;
     private final LedgerService ledger;
     private final PaymentController payments;
+    /** Ισχύει μόνο κατά την εκτέλεση του confirm (υπό το κλείδωμα του DataStore). */
+    private boolean walletRequested;
 
     public CancellationController(ServiceContext ctx, InventoryService inventory, PaymentController payments) {
         this.ctx = ctx; this.inventory = inventory; this.ledger = new LedgerService(ctx); this.payments = payments;
@@ -33,10 +35,20 @@ public class CancellationController {
 
     /** Βήμα 5–6: «Επιβεβαίωση Ακύρωσης». */
     public RefundPreview confirm(String customerId, String bookingCode, Set<String> ticketNumbers) {
+        return confirm(customerId, bookingCode, ticketNumbers, false);
+    }
+
+    /** @param toWallet ο πελάτης επιλέγει πίστωση στο πορτοφόλι του (άμεσα) αντί για επιστροφή στο αρχικό μέσο (FR-CANC-07). */
+    public RefundPreview confirm(String customerId, String bookingCode, Set<String> ticketNumbers, boolean toWallet) {
         RefundPreview p = ctx.db.tx(() -> {
             Booking b = load(customerId, bookingCode);
             RefundPreview pv = compute(b, ticketNumbers, Policies.refund());
-            apply(b, pv, "Ακύρωση από πελάτη. " + pv.explanation(), false);
+            walletRequested = toWallet && !b.isAgencyBooking();
+            try {
+                apply(b, pv, "Ακύρωση από πελάτη. " + pv.explanation(), false);
+            } finally {
+                walletRequested = false;
+            }
             return pv;
         });
         payments.settleRefunds(bookingCode);   // εκτέλεση της επιστροφής στον πάροχο, εκτός κλειδώματος
@@ -127,8 +139,9 @@ public class CancellationController {
                 ctx.db.agencies.save(a);
                 ledger.record(TransactionType.AGENCY_CREDIT, "AGENCY_WALLET", refund, b.getBookingCode(), a.getAgencyCode(), null, reason);
             } else {
+                if (walletRequested) payments.refundToWallet(b, refund, reason);   // άμεση πίστωση πορτοφολιού
                 // Στο αρχικό μέσο πληρωμής μέσω του ίδιου παρόχου: καταγράφεται εδώ, εκτελείται εκτός κλειδώματος
-                payments.queueRefund(b, refund, reason);
+                else payments.queueRefund(b, refund, reason);
             }
             b.setRefundedAmount(b.getRefundedAmount().add(refund));
         }

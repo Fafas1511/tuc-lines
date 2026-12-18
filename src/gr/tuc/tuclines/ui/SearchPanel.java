@@ -153,7 +153,7 @@ public class SearchPanel extends JPanel implements MainFrame.Refreshable {
         return Ui.chip(name + " " + (free == 0 ? "εξαντλήθηκε" : free), fg, new Color(0xF2F5F8));
     }
     private static String shortName(AccommodationType a) {
-        return switch (a) { case DECK -> "Κατάστρωμα"; case NUMBERED_SEAT -> "Θέσεις"; case CABIN_2BED -> "Καμπ. 2κλ."; case CABIN_4BED -> "Καμπ. 4κλ."; };
+        return switch (a) { case DECK -> "Κατάστρωμα"; case NUMBERED_SEAT -> "Θέσεις"; case CABIN_2BED -> "Καμπ. 2κλ."; case CABIN_4BED -> "Καμπ. 4κλ."; case CABIN_4BED_BED -> "Κρεβάτια 4κλ."; };
     }
     private static String cap(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 

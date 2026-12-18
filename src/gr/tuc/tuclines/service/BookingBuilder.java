@@ -57,6 +57,12 @@ public class BookingBuilder {
             if (d == DiscountType.CHILD_50 && (age < 5 || age > 11)) throw new BusinessException(who + "η έκπτωση παιδιού ισχύει για 5–11 ετών");
             if (d.needsDocument && (p.discountDoc() == null || p.discountDoc().isBlank()))
                 throw new BusinessException(who + "για την έκπτωση «" + d.label + "» απαιτείται αριθμός δικαιολογητικού (FR-PRIC-05)");
+            if (p.accommodation() == AccommodationType.CABIN_4BED_BED && !p.infantWithoutSeat()) {
+                if (!PricingService.bedSaleOpen(trip))
+                    throw new BusinessException(who + "η διάθεση κρεβατιού σε 4κλινη ισχύει μόνο Ιούλιο–Αύγουστο, όταν την έχει ενεργοποιήσει η εταιρεία (FR-ADM-07)");
+                if (!"M".equals(p.gender()) && !"F".equals(p.gender()))
+                    throw new BusinessException(who + "για κρεβάτι σε κοινή καμπίνα δηλώστε φύλο (οι καμπίνες είναι ίδιου φύλου)");
+            }
             if (d == DiscountType.DISABLED_50) disabled++;
             if (d == DiscountType.DISABLED_COMPANION_50) companions++;
         }

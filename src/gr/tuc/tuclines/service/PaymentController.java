@@ -229,8 +229,27 @@ public class PaymentController {
         return done;
     }
 
+    /** Επιστροφή στο πορτοφόλι αντί για το αρχικό μέσο (επιλογή πελάτη κατά την ακύρωση) – άμεση, μέσα στη συναλλαγή. */
+    void refundToWallet(Booking b, BigDecimal amount, String reason) {
+        if (amount.signum() <= 0) return;
+        String key = b.getBookingCode() + "-WL-" + (b.getRefundSeq() + 1);
+        ledger.record(TransactionType.REFUND, "WALLET", amount, b.getBookingCode(), null, key, reason + " (πίστωση πορτοφολιού)");
+        ((WalletPaymentGateway) ctx.payments.getAdapter(WalletPaymentGateway.NAME)).credit(b.getCustomerId(), amount, b.getBookingCode(), key, reason);
+        b.setRefundSeq(b.getRefundSeq() + 1);
+    }
+
+    public BigDecimal walletBalance(String customerId) {
+        return ctx.db.read(() -> ctx.db.customers.find(customerId).map(Customer::getWalletBalance).orElse(BigDecimal.ZERO));
+    }
+    public List<FinancialTransaction> walletHistory(String customerId) {
+        return ctx.db.read(() -> ctx.db.ledger.findWhere(t -> (t.type() == TransactionType.WALLET_CREDIT || t.type() == TransactionType.WALLET_DEBIT)
+                && t.bookingCode() != null && ctx.db.bookings.find(t.bookingCode()).map(b -> customerId.equals(b.getCustomerId())).orElse(false))
+                .stream().sorted(java.util.Comparator.comparing(FinancialTransaction::timestamp).reversed()).toList());
+    }
+
     // ------------------------------------------------------------------
     private static void validate(PaymentDetails d) {
+        if ("WALLET".equals(d.method())) return;
         if ("IRIS".equals(d.method())) {
             if (d.irisMobile() == null || !d.irisMobile().replaceAll("\\s", "").matches("69\\d{8}"))
                 throw new BusinessException("Για IRIS απαιτείται έγκυρο κινητό (69xxxxxxxx)");

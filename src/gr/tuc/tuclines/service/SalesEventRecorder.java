@@ -32,7 +32,11 @@ public class SalesEventRecorder implements DomainEventListener {
                 PassengerTicket p = (PassengerTicket) t;
                 if (p.isInfantWithoutSeat()) continue;
                 if (p.getAccommodation().isCabin() && !p.isWholeCabin()) continue;     // μια καμπίνα μετρά ως μία μονάδα
-                cat = p.getAccommodation().agencyCode;
+                if (p.getAccommodation().isSharedBed()) {
+                    // Για το Agency Service μια κοινή καμπίνα μετρά ως μία CABIN_4 όταν ανοίγει· τα επιμέρους κρεβάτια δεν δηλώνονται
+                    if (!sold || !p.isWholeCabin()) continue;
+                    cat = AccommodationType.CABIN_4BED.agencyCode;
+                } else cat = p.getAccommodation().agencyCode;
             }
             ev.getItems().merge(cat, 1, Integer::sum);
         }

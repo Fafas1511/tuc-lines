@@ -8,6 +8,8 @@ public record PaymentDetails(String method, String cardNumber, String expiryMont
                              String savedToken, String irisMobile) {
     public static PaymentDetails card(String pan, String exp, String cvv, String holder) { return new PaymentDetails("CARD", pan, exp, cvv, holder, null, null); }
     public static PaymentDetails savedCard(String token, String holder) { return new PaymentDetails("CARD", null, null, null, holder, token, null); }
+    /** Πληρωμή από το πορτοφόλι TUC Lines του πελάτη (FR-CANC-07). */
+    public static PaymentDetails wallet() { return new PaymentDetails("WALLET", null, null, null, null, null, null); }
     public static PaymentDetails iris(String mobile) { return new PaymentDetails("IRIS", null, null, null, null, null, mobile); }
 
     public String pan() { return cardNumber == null ? "" : cardNumber.replaceAll("[\\s-]", ""); }

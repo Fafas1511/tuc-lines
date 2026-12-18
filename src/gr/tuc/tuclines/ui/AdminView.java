@@ -306,6 +306,7 @@ public class AdminView extends JPanel implements MainFrame.Refreshable {
         final JComboBox<String> provider = new JComboBox<>(new String[]{"METEOSUB", "EMY"}), wPolicy = new JComboBox<>(Policies.WEATHER),
                 priority = new JComboBox<>(Policies.PRIORITY), refund = new JComboBox<>(Policies.REFUND),
                 cardProvider = new JComboBox<>(new String[]{"PELAGOS", "ERMIS"});
+        final JCheckBox bedSale = new JCheckBox("Ιούλιο–Αύγουστο: διάθεση 4κλινων καμπινών ανά κρεβάτι (ίδιο φύλο, ¼ της τιμής)");
         final JTextField fee = new JTextField(6);
         SettingsTab() {
             super(new BorderLayout());
@@ -313,6 +314,7 @@ public class AdminView extends JPanel implements MainFrame.Refreshable {
                     "Ταχύπλοα: ακύρωση από (Bft)", hs, "Συμβατικά: καθυστέρηση από (Bft)", conv, "Μέγιστη αναμονή πριν την ακύρωση (ώρες)", delay,
                     "Πάροχος καιρού (Adapter)", provider, "Πολιτική καιρού (Strategy)", wPolicy, "Προτεραιότητα αιτημάτων πρακτορείων (Strategy)", priority,
                     "Πολιτική επιστροφών (Strategy)", refund, "Πάροχος πληρωμών καρτών (IRIS: πάντα ErmisGate)", cardProvider,
+                    "Κρεβάτι σε 4κλινη (FR-ADM-07)", bedSale,
                     "Τέλος υπηρεσίας ανά επιβάτη (€)", fee,
                     "", Ui.button("Αποθήκευση", this::save)), BorderLayout.NORTH);
             refresh();
@@ -322,7 +324,8 @@ public class AdminView extends JPanel implements MainFrame.Refreshable {
             margin.setValue(c.getPortSafetyMarginPercent()); hs.setValue(c.getHighSpeedMaxBeaufort()); conv.setValue(c.getConventionalWarnBeaufort());
             delay.setValue(c.getMaxDelayHours()); provider.setSelectedItem(c.getWeatherProvider()); wPolicy.setSelectedItem(c.getWeatherPolicy());
             priority.setSelectedItem(c.getAgencyPriorityRule()); refund.setSelectedItem(c.getRefundPolicy());
-            cardProvider.setSelectedItem(c.getCardPaymentProvider()); fee.setText(c.getServiceFee().toPlainString());
+            cardProvider.setSelectedItem(c.getCardPaymentProvider());
+            bedSale.setSelected(c.isBedSaleEnabled()); fee.setText(c.getServiceFee().toPlainString());
         }
         void save() {
             Ui.act(this, () -> {
@@ -334,6 +337,7 @@ public class AdminView extends JPanel implements MainFrame.Refreshable {
                     c.setWeatherProvider((String) provider.getSelectedItem()); c.setWeatherPolicy((String) wPolicy.getSelectedItem());
                     c.setAgencyPriorityRule((String) priority.getSelectedItem()); c.setRefundPolicy((String) refund.getSelectedItem()); c.setServiceFee(f);
                     c.setCardPaymentProvider((String) cardProvider.getSelectedItem());
+                    c.setBedSaleEnabled(bedSale.isSelected());
                 });
                 Ui.info(this, "Οι παράμετροι αποθηκεύτηκαν και ισχύουν αμέσως.");
             });

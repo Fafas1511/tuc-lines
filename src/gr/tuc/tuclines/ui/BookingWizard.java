@@ -249,6 +249,7 @@ public class BookingWizard extends JDialog {
         final JTextField name = new JTextField(18), birth = new JTextField(10), id = new JTextField(12), doc = new JTextField(12);
         final JComboBox<AccommodationType> acc = new JComboBox<>();
         final JComboBox<DiscountType> disc = new JComboBox<>(DiscountType.values());
+        final JComboBox<String> gender = new JComboBox<>(new String[]{"—", "Άνδρας", "Γυναίκα"});
         final JCheckBox wheel = new JCheckBox("Χρήση αμαξιδίου"), infant = new JCheckBox("Βρέφος χωρίς δική του θέση"),
                 save = new JCheckBox("Αποθήκευση στους συνταξιδιώτες μου");
         final JLabel err = Ui.label(" ", 14f, Font.BOLD, Ui.BAD);
@@ -275,6 +276,8 @@ public class BookingWizard extends JDialog {
                 if (sp.birthDate() != null) birth.setText(Ui.date(sp.birthDate()));
                 if (sp.idOrPassportNumber() != null) id.setText(sp.idOrPassportNumber());
                 disc.setSelectedItem(sp.defaultDiscount());
+                if ("M".equals(sp.gender())) gender.setSelectedIndex(1);
+                if ("F".equals(sp.gender())) gender.setSelectedIndex(2);
                 if (sp.discountDocNumber() != null) doc.setText(sp.discountDocNumber());
             }
             birth.setToolTipText("ΗΗ/ΜΜ/ΕΕΕΕ");
@@ -293,6 +296,8 @@ public class BookingWizard extends JDialog {
             };
             for (JTextField f : new JTextField[]{name, birth, id, doc}) f.getDocument().addDocumentListener(dl);
             disc.addActionListener(e -> recheck());
+            gender.addActionListener(e -> recheck());
+            acc.addActionListener(e -> recheck());
             infant.addActionListener(e -> recheck());
 
             JPanel head = new JPanel(new BorderLayout());
@@ -310,7 +315,8 @@ public class BookingWizard extends JDialog {
             c.fill = GridBagConstraints.HORIZONTAL;
             Object[][] rows = {
                     {"Ονοματεπώνυμο", name, "Ημ. γέννησης (ΗΗ/ΜΜ/ΕΕΕΕ)", birth, "ΑΔΤ / Διαβατήριο", id},
-                    {"Θέση", acc, "Έκπτωση", disc, "Αρ. δικαιολογητικού", doc}};
+                    {"Θέση", acc, "Έκπτωση", disc, "Αρ. δικαιολογητικού", doc},
+                    {"Φύλο (απαιτείται για κρεβάτι σε κοινή καμπίνα)", gender, " ", new JLabel(), " ", new JLabel()}};
             for (int r = 0; r < rows.length; r++)
                 for (int k = 0; k < 3; k++) {
                     c.gridy = r * 2; c.gridx = k; c.weightx = 1;
@@ -318,7 +324,11 @@ public class BookingWizard extends JDialog {
                     c.gridy = r * 2 + 1;
                     g.add((Component) rows[r][k * 2 + 1], c);
                 }
-            c.gridy = 4; c.gridx = 0; c.gridwidth = 3;
+            // Το φύλο χρειάζεται μόνο όταν διατίθενται κρεβάτια σε κοινές 4κλινες (Ιούλιο–Αύγουστο, αν το ενεργοποίησε η εταιρεία)
+            if (!gr.tuc.tuclines.service.PricingService.bedSaleOpen(trip))
+                for (Component comp : g.getComponents())
+                    if (comp == gender || comp instanceof JLabel l && l.getText().startsWith("Φύλο")) comp.setVisible(false);
+            c.gridy = rows.length * 2; c.gridx = 0; c.gridwidth = 3;
             JPanel checks = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
             checks.setOpaque(false);
             checks.add(wheel);
@@ -327,7 +337,7 @@ public class BookingWizard extends JDialog {
             checks.add(Box.createHorizontalStrut(20));
             checks.add(save);
             g.add(checks, c);
-            c.gridy = 5;
+            c.gridy = rows.length * 2 + 1;
             g.add(err, c);
             add(g, BorderLayout.CENTER);
         }
@@ -356,6 +366,9 @@ public class BookingWizard extends JDialog {
             else if (infant.isSelected() && age > 4) { problem = "«Χωρίς δική του θέση» μόνο για βρέφη 0–4 ετών"; }
             else if (d == DiscountType.INFANT_FREE && age > 4) { problem = "Η έκπτωση βρέφους ισχύει για 0–4 ετών"; }
             else if (d == DiscountType.CHILD_50 && (age < 5 || age > 11)) { problem = "Η έκπτωση παιδιού ισχύει για 5–11 ετών (ηλικία στο ταξίδι: " + age + ")"; }
+            else if (acc.getSelectedItem() == AccommodationType.CABIN_4BED_BED && !infant.isSelected() && gender.getSelectedIndex() == 0) {
+                problem = "Για κρεβάτι σε κοινή 4κλινη δηλώστε φύλο (οι καμπίνες είναι ίδιου φύλου)";
+            }
             else if (d != null && d.needsDocument && doc.getText().isBlank()) { mark(doc, true); problem = "Η έκπτωση «" + d.label + "» θέλει αριθμό δικαιολογητικού"; }
             err.setText(problem == null ? " " : "⚠ " + problem);
             return problem == null;
@@ -368,7 +381,8 @@ public class BookingWizard extends JDialog {
         }
         PassengerData data(int n) {
             LocalDate b = birth.getText().isBlank() ? null : Ui.parseDate(birth.getText(), "Επιβάτης " + n + " – Ημ. γέννησης");
-            return new PassengerData(name.getText(), b, id.getText().isBlank() ? null : id.getText().trim(), null, "GR",
+            return new PassengerData(name.getText(), b, id.getText().isBlank() ? null : id.getText().trim(),
+                    switch (gender.getSelectedIndex()) { case 1 -> "M"; case 2 -> "F"; default -> null; }, "GR",
                     infant.isSelected() ? null : (AccommodationType) acc.getSelectedItem(), (DiscountType) disc.getSelectedItem(),
                     doc.getText().isBlank() ? null : doc.getText().trim(), wheel.isSelected(), infant.isSelected());
         }

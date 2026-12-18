@@ -47,6 +47,8 @@ public final class CompanyConfig {
     private String refundPolicy = "STANDARD";
     // --- Πάροχος πληρωμών καρτών (PELAGOS ή ERMIS)· το IRIS γίνεται πάντα από πάροχο που το υποστηρίζει ---
     private String cardPaymentProvider = "PELAGOS";
+    // --- Διάθεση 4κλινης ανά κρεβάτι (ίδιο φύλο) Ιούλιο–Αύγουστο (FR-ADM-07) ---
+    private boolean bedSaleEnabled = false;
 
     private CompanyConfig() { }
 
@@ -77,6 +79,7 @@ public final class CompanyConfig {
             if (m.get("agencyPriorityRule") != null) agencyPriorityRule = Json.str(m, "agencyPriorityRule");
             if (m.get("refundPolicy") != null) refundPolicy = Json.str(m, "refundPolicy");
             if (m.get("cardPaymentProvider") != null) cardPaymentProvider = Json.str(m, "cardPaymentProvider");
+            bedSaleEnabled = Json.bool(m, "bedSaleEnabled");
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -105,6 +108,7 @@ public final class CompanyConfig {
         m.put("agencyPriorityRule", agencyPriorityRule);
         m.put("refundPolicy", refundPolicy);
         m.put("cardPaymentProvider", cardPaymentProvider);
+        m.put("bedSaleEnabled", bedSaleEnabled);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, SimpleJson.write(m), StandardCharsets.UTF_8);
@@ -154,4 +158,6 @@ public final class CompanyConfig {
     public synchronized void setRefundPolicy(String r) { refundPolicy = r; }
     public synchronized String getCardPaymentProvider() { return cardPaymentProvider; }
     public synchronized void setCardPaymentProvider(String p) { cardPaymentProvider = p; }
+    public synchronized boolean isBedSaleEnabled() { return bedSaleEnabled; }
+    public synchronized void setBedSaleEnabled(boolean b) { bedSaleEnabled = b; }
 }

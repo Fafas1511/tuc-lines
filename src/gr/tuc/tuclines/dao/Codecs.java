@@ -280,6 +280,7 @@ public final class Codecs {
             m.put("mobile", c.getMobilePhone()); m.put("passwordHash", c.getPasswordHash()); m.put("residentIsland", c.getResidentIsland());
             m.put("birthDate", s(c.getBirthDate())); m.put("blockedUntil", s(c.getBlockedUntilDate()));
             m.put("preferredChannel", c.getPreferredChannel().name());
+            m.put("wallet", num(c.getWalletBalance()));
             m.put("expiredHolds", c.getExpiredBookingTimes().stream().map(Object::toString).toList());
             List<Object> sp = new ArrayList<>();
             for (SavedPassenger p : c.getSavedPassengers()) {
@@ -318,6 +319,7 @@ public final class Codecs {
             c.setMobilePhone(str(m, "mobile")); c.setPasswordHash(str(m, "passwordHash")); c.setResidentIsland(str(m, "residentIsland"));
             c.setBirthDate(date(m, "birthDate")); c.setBlockedUntilDate(date(m, "blockedUntil"));
             c.setPreferredChannel(NotificationChannel.valueOf(str(m, "preferredChannel")));
+            if (m.get("wallet") != null) c.setWalletBalance(dec(m, "wallet"));
             Object eh = m.get("expiredHolds");
             if (eh instanceof List<?> l) for (Object o : l) c.getExpiredBookingTimes().add(java.time.LocalDateTime.parse(o.toString()));
             for (Map<String, Object> x : list(m, "savedPassengers"))

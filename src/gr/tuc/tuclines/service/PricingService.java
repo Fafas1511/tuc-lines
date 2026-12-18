@@ -19,13 +19,22 @@ public class PricingService {
     private final DataStore db;
     public PricingService(DataStore db) { this.db = db; }
 
+    /** Διάθεση 4κλινης ανά κρεβάτι: μόνο αν την ενεργοποίησε ο διαχειριστής, Ιούλιο–Αύγουστο (FR-ADM-07). */
+    public static boolean bedSaleOpen(Trip trip) {
+        int month = trip.getDepartureDateTime().getMonthValue();
+        return CompanyConfig.getInstance().isBedSaleEnabled() && (month == 7 || month == 8) && trip.capacity(AccommodationType.CABIN_4BED) > 0;
+    }
+
     public BigDecimal tariff(Trip trip, String category) {
+        if (AccommodationType.CABIN_4BED_BED.name().equals(category))   // ¼ της τιμής της 4κλινης, στρογγυλοποίηση προς τα πάνω
+            return tariff(trip, AccommodationType.CABIN_4BED.name()).divide(BigDecimal.valueOf(4), 2, java.math.RoundingMode.CEILING);
         boolean high = CompanyConfig.getInstance().isHighSeason(trip.getDepartureDateTime().toLocalDate());
         return db.tariffs.find(TariffItem.key(trip.getRouteId(), high, category))
                 .map(TariffItem::price)
                 .orElseThrow(() -> new BusinessException("Δεν υπάρχει τιμή για «" + category + "» στη γραμμή " + trip.getRouteId()));
     }
     public boolean hasTariff(Trip trip, String category) {
+        if (AccommodationType.CABIN_4BED_BED.name().equals(category)) return bedSaleOpen(trip) && hasTariff(trip, AccommodationType.CABIN_4BED.name());
         boolean high = CompanyConfig.getInstance().isHighSeason(trip.getDepartureDateTime().toLocalDate());
         return db.tariffs.find(TariffItem.key(trip.getRouteId(), high, category)).isPresent();
     }

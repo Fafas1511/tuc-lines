@@ -58,6 +58,7 @@ public class ReportService {
                         t.getShipCode(), t.getStatus().name()));
                 int cap = 0, used = 0;
                 for (AccommodationType a : AccommodationType.values()) {
+                    if (a.isSharedBed()) continue;   // περιλαμβάνεται ήδη στις 4κλινες
                     int c = t.capacity(a), u = c - t.available(a);
                     r.add(u + "/" + c);
                     cap += a.isCabin() ? c * a.beds : c; used += a.isCabin() ? u * a.beds : u;
