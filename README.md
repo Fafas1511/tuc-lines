@@ -7,6 +7,20 @@
 - Αποθήκευση σε **αρχεία JSON** (`data/store/`).
 - Η τεκμηρίωση των σχεδιαστικών μοτίβων βρίσκεται στο **[PATTERNS.md](PATTERNS.md)**.
 
+## Γρήγορη εκκίνηση (μετά από `git clone`)
+
+Χρειάζεται μόνο JDK 17+ (π.χ. `sudo apt install openjdk-21-jdk`).
+
+```bash
+git clone https://github.com/Fafas1511/tuc-lines.git
+cd tuc-lines
+./run.sh          # μεταγλωττίζει, δημιουργεί το config/app.properties και ανοίγει την εφαρμογή
+```
+
+Στην πρώτη εκκίνηση τα δεδομένα εισάγονται αυτόματα (mock server ή `data/legacy/`). Για πληρωμές, καιρό και
+πρακτορεία συμπληρώστε το κλειδί της ομάδας στο `config/app.properties` (`api.key=…`) και ξανανοίξτε την εφαρμογή.
+Το κλειδί **δεν** ανεβαίνει στο GitHub (το αρχείο είναι στο `.gitignore`).
+
 ## Εκκίνηση
 
 ```bash
